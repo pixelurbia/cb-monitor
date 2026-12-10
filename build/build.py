@@ -223,7 +223,7 @@ def plasma_style():
     "X-Plasma-API": "5.0"
 }
 """ % VERSION)
-    write(base + "plasmarc", "[BlurBehindEffect]\nenabled=false\n\n[ContrastEffect]\nenabled=false\n")
+    write(base + "plasmarc", "[BlurBehindEffect]\nenabled=true\n\n[ContrastEffect]\nenabled=false\n")
 
     all1 = dict(top=1, right=1, bottom=1, left=1)
     # Popups (tray, launcher, calendar, notifications) and desktop widgets: square, 1px ink frame.
