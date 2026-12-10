@@ -1,0 +1,239 @@
+{
+  "$schema": "https://opencode.ai/theme.json",
+  "defs": {
+    "day_screen": "#eef0ec",
+    "day_panel": "#e2e5e0",
+    "day_element": "#d9dcd7",
+    "day_menu": "#f4f5f2",
+    "day_ink": "#121314",
+    "day_ink2": "#4a4d50",
+    "day_rule": "#9a9d9f",
+    "day_alert": "#c4283a",
+    "day_add_bg": "#d9dcd7",
+    "day_add_hl": "#c9ccce",
+    "day_rem_bg": "#f1dfe1",
+    "day_rem_hl": "#e8c6cb",
+    "night_screen": "#16181b",
+    "night_panel": "#1d2023",
+    "night_element": "#22252a",
+    "night_menu": "#0f1011",
+    "night_ink": "#e6e8e4",
+    "night_ink2": "#9a9d9f",
+    "night_rule": "#5b5f63",
+    "night_alert": "#ff5a6a",
+    "night_add_bg": "#2a2d31",
+    "night_add_hl": "#3a3e43",
+    "night_rem_bg": "#33191d",
+    "night_rem_hl": "#4a2228"
+  },
+  "theme": {
+    "primary": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "secondary": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "accent": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "error": {
+      "dark": "night_alert",
+      "light": "day_alert"
+    },
+    "warning": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "success": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "info": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "text": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "textMuted": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "selectedListItemText": {
+      "dark": "night_screen",
+      "light": "day_screen"
+    },
+    "background": {
+      "dark": "night_screen",
+      "light": "day_screen"
+    },
+    "backgroundPanel": {
+      "dark": "night_panel",
+      "light": "day_panel"
+    },
+    "backgroundElement": {
+      "dark": "night_element",
+      "light": "day_element"
+    },
+    "backgroundMenu": {
+      "dark": "night_menu",
+      "light": "day_menu"
+    },
+    "border": {
+      "dark": "night_rule",
+      "light": "day_rule"
+    },
+    "borderActive": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "borderSubtle": {
+      "dark": "night_element",
+      "light": "day_element"
+    },
+    "diffAdded": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "diffRemoved": {
+      "dark": "night_alert",
+      "light": "day_alert"
+    },
+    "diffContext": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "diffHunkHeader": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "diffHighlightAdded": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "diffHighlightRemoved": {
+      "dark": "night_alert",
+      "light": "day_alert"
+    },
+    "diffAddedBg": {
+      "dark": "night_add_bg",
+      "light": "day_add_bg"
+    },
+    "diffRemovedBg": {
+      "dark": "night_rem_bg",
+      "light": "day_rem_bg"
+    },
+    "diffContextBg": {
+      "dark": "night_panel",
+      "light": "day_panel"
+    },
+    "diffLineNumber": {
+      "dark": "night_rule",
+      "light": "day_rule"
+    },
+    "diffAddedLineNumberBg": {
+      "dark": "night_add_hl",
+      "light": "day_add_hl"
+    },
+    "diffRemovedLineNumberBg": {
+      "dark": "night_rem_hl",
+      "light": "day_rem_hl"
+    },
+    "markdownText": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "markdownHeading": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "markdownLink": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "markdownLinkText": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "markdownCode": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "markdownBlockQuote": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "markdownEmph": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "markdownStrong": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "markdownHorizontalRule": {
+      "dark": "night_rule",
+      "light": "day_rule"
+    },
+    "markdownListItem": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "markdownListEnumeration": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "markdownImage": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "markdownImageText": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "markdownCodeBlock": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "syntaxComment": {
+      "dark": "night_rule",
+      "light": "day_rule"
+    },
+    "syntaxKeyword": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "syntaxFunction": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "syntaxVariable": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "syntaxString": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "syntaxNumber": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "syntaxType": {
+      "dark": "night_ink",
+      "light": "day_ink"
+    },
+    "syntaxOperator": {
+      "dark": "night_ink2",
+      "light": "day_ink2"
+    },
+    "syntaxPunctuation": {
+      "dark": "night_rule",
+      "light": "day_rule"
+    }
+  }
+}

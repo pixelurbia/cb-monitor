@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "CBMonitor",
+    "Name": "CB Monitor",
+    "Description": "Celestial Being tactical monitor, day and night",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "CB Monitor"
+      }
+    ]
+  }
+}

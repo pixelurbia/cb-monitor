@@ -1,0 +1,13 @@
+[kdeglobals][General]
+ColorScheme=CBMonitor
+
+[plasmarc][Theme]
+name=cb-monitor
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__CBMonitor
+
+[KSplash]
+Engine=KSplashQML
+Theme=org.cbmonitor.day.desktop

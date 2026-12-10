@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{"Name": "CB Monitor theme"}],
+        "Category": "",
+        "Description": "Monochrome monitor look modelled on black-and-white anime cockpit screens.",
+        "Id": "org.cbmonitor.night.desktop",
+        "License": "MIT",
+        "Name": "CB Monitor Night",
+        "Version": "0.2.0",
+        "Website": ""
+    },
+    "X-Plasma-APIVersion": "2"
+}

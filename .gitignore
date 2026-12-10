@@ -1,0 +1,6 @@
+# generated / local
+build/.fc/
+__pycache__/
+*.pyc
+# old planning notes (superseded by island/README.md)
+docs/island-widget-plan.md

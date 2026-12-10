@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Authors": [{"Name": "CB Monitor theme"}],
+        "Category": "",
+        "Description": "Monochrome Plasma Style: square frames and 1px ink rules. Follows the active colour scheme.",
+        "EnabledByDefault": true,
+        "Id": "cb-monitor",
+        "License": "MIT",
+        "Name": "CB Monitor",
+        "Version": "0.2.0",
+        "Website": ""
+    },
+    "X-Plasma-API": "5.0"
+}

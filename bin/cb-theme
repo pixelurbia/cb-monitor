@@ -1,0 +1,408 @@
+#!/usr/bin/env bash
+# cb-theme: switch between CB Monitor (day / night) and your saved default theme.
+#
+#   cb-theme day        CB Monitor, white screens
+#   cb-theme night      CB Monitor, dark screens
+#   cb-theme default    back to the theme you had before CB Monitor
+#   cb-theme cycle      default -> day -> night -> default (used by the launcher icon)
+#   cb-theme status     show what's active and what "default" means
+#   cb-theme dock on|off    floating dock + tray pill instead of your panel (on by default)
+#   cb-theme wallpaper on|off   CB Monitor wallpaper while CB is active (on by default)
+#   cb-theme island on|off  clock/media island at the top centre (needs the CB Island widget)
+#   cb-theme save-default   re-record your current (non-CB) setup as the default
+#
+# The first switch to CB Monitor records your current settings in
+# ~/.config/cb-monitor/default.env and copies the config files it touches
+# into ~/.config/cb-monitor/backup-<date>/.
+set -uo pipefail
+
+DATA="$HOME/.local/share/cb-monitor"
+STATE_DIR="$HOME/.config/cb-monitor"
+SNAP="$STATE_DIR/default.env"
+STATE="$STATE_DIR/current"
+BASHRCD="$HOME/.bashrc.d"
+MOTD_FLAG="$HOME/.config/no-show-user-motd"
+MOTD_HOOK="$BASHRCD/cb-monitor-motd.sh"
+FETCH_HOOK="$BASHRCD/cb-monitor-fetch.sh"
+FIXED_FONT="B612 Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'cb-theme: %s\n' "$*" >&2; }
+rd()   { kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
+wr()   { kwriteconfig6 --notify --file "$1" --group "$2" --key "$3" "$4"; }
+del()  { kwriteconfig6 --notify --file "$1" --group "$2" --key "$3" --delete; }
+setor_del() { if [ -n "$4" ]; then wr "$1" "$2" "$3" "$4"; else del "$1" "$2" "$3"; fi; }
+
+require() {
+  local missing=()
+  for c in kreadconfig6 kwriteconfig6 plasma-apply-lookandfeel plasma-apply-colorscheme \
+           plasma-apply-desktoptheme dbus-send; do
+    command -v "$c" >/dev/null 2>&1 || missing+=("$c")
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
+    warn "missing KDE tools: ${missing[*]} (run this inside your Plasma session)"
+    exit 1
+  fi
+  if [ ! -d "$HOME/.local/share/plasma/look-and-feel/org.cbmonitor.day.desktop" ]; then
+    warn "CB Monitor isn't installed yet. Run ./install.sh from the cb-monitor folder first."
+    exit 1
+  fi
+}
+
+current() { cat "$STATE" 2>/dev/null || echo default; }
+
+notify() {
+  command -v notify-send >/dev/null 2>&1 &&
+    notify-send -a "CB Monitor" -i preferences-desktop-theme-global "Theme switched" "$1" >/dev/null 2>&1 || true
+}
+
+reload_kwin() {
+  dbus-send --session --type=signal /KWin org.kde.KWin.reloadConfig >/dev/null 2>&1 || true
+}
+
+kwin_effect() { # load|unload <id>
+  local m="loadEffect"; [ "$1" = unload ] && m="unloadEffect"
+  dbus-send --session --dest=org.kde.KWin --type=method_call /Effects \
+    "org.kde.kwin.Effects.$m" "string:$2" >/dev/null 2>&1 || true
+}
+
+# OpenCode: set or clear the top-level "theme" key in its config (JSON/JSONC, edited as text).
+OC_DIR="$HOME/.config/opencode"
+oc_conf() { for f in "$OC_DIR/opencode.jsonc" "$OC_DIR/opencode.json"; do [ -f "$f" ] && { echo "$f"; return; }; done; }
+oc_get() { local f; f="$(oc_conf)"; [ -n "$f" ] || return 0
+  python3 -I -c 'import re,sys; m=re.search(r"^\s*\"theme\"\s*:\s*\"([^\"]*)\"",open(sys.argv[1]).read(),re.M); print(m.group(1) if m else "")' "$f"; }
+oc_set() { # oc_set <name>  (empty name removes the key)
+  local f; f="$(oc_conf)"; [ -n "$f" ] || return 0
+  python3 -I - "$f" "$1" <<'PY' || warn "couldn't update $f"
+import re, sys
+path, name = sys.argv[1], sys.argv[2]
+s = open(path).read()
+pat = re.compile(r'^[ \t]*"theme"[ \t]*:[ \t]*"[^"]*"[ \t]*,?[ \t]*\n', re.M)
+s = pat.sub("", s, count=1)
+if name:
+    s = re.sub(r'^\{[ \t]*\n', '{\n  "theme": "%s",\n' % name, s, count=1, flags=re.M)
+open(path, "w").write(s)
+PY
+}
+
+# Dock layout: centred floating dock + tray pill. Your own panel config is copied to
+# ~/.config/cb-monitor/panel-backup/ first and copied back by `dock off` / `default`.
+PANEL_BK="$STATE_DIR/panel-backup"
+DOCK_STATE="$STATE_DIR/dock"
+DOCK_PREF="$STATE_DIR/dock-pref"
+ISLAND_PREF="$STATE_DIR/island-pref"
+ISLAND_ID="org.cbmonitor.island"
+ISLAND_DIR="$HOME/.local/share/plasma/plasmoids/$ISLAND_ID"
+ISLAND_H=38
+PANEL_FILES="plasma-org.kde.plasma.desktop-appletsrc plasmashellrc"
+DOCK_H=54   # keep in step with dock-layout.js
+TRAY_H=38
+
+plasma_eval() {
+  dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
+    org.kde.PlasmaShell.evaluateScript "string:$1" >/dev/null 2>&1
+}
+
+with_plasmashell_stopped() { # run "$@" while plasmashell is down, then start it again
+  if systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+    systemctl --user stop plasma-plasmashell.service
+    "$@"
+    systemctl --user start plasma-plasmashell.service
+  else
+    kquitapp6 plasmashell >/dev/null 2>&1 || true
+    "$@"
+    (setsid plasmashell >/dev/null 2>&1 &)
+  fi
+}
+
+restore_panel_files() {
+  local f
+  for f in $PANEL_FILES; do
+    [ -f "$PANEL_BK/$f" ] && cp -p "$PANEL_BK/$f" "$HOME/.config/$f"
+  done
+}
+
+island_wanted() { # pref on (default) and the widget is installed
+  [ "$(cat "$ISLAND_PREF" 2>/dev/null || echo on)" = on ] && [ -f "$ISLAND_DIR/metadata.json" ]
+}
+
+island_add() { # add the top island panel unless one exists already
+  plasma_eval "var p=panels(),found=false;for(var i=0;i<p.length;i++)if(p[i].widgets('$ISLAND_ID').length)found=true;if(!found){var top=null;try{top=new Panel('org.cbmonitor.islandpanel');}catch(e){}if(!top)top=new Panel('org.kde.panel');top.location='top';top.height=$ISLAND_H;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='none';top.addWidget('$ISLAND_ID');}"
+}
+
+island_remove() {
+  plasma_eval "var p=panels();for(var i=0;i<p.length;i++)if(p[i].widgets('$ISLAND_ID').length)p[i].remove();"
+}
+
+dock_on() { # day|night
+  local icon="$DATA/launcher-$1.svg"
+  if [ "$(cat "$DOCK_STATE" 2>/dev/null)" = on ]; then
+    # Already docked: swap the launcher tile for the day/night one and re-apply the sizes.
+    plasma_eval "var p=panels();for(var i=0;i<p.length;i++){var k=p[i].widgets('org.kde.plasma.kickoff');for(var j=0;j<k.length;j++){k[j].currentConfigGroup=['General'];k[j].writeConfig('icon','$icon');}if(k.length)p[i].height=$DOCK_H;if(p[i].widgets('org.kde.plasma.systemtray').length&&!k.length)p[i].height=$TRAY_H;if(p[i].widgets('$ISLAND_ID').length)p[i].height=$ISLAND_H;}"
+    plasma-apply-desktoptheme default >/dev/null 2>&1 || true
+    plasma-apply-desktoptheme cb-monitor >/dev/null 2>&1 || true
+    return 0
+  fi
+  rm -rf "$PANEL_BK"; mkdir -p "$PANEL_BK"
+  local f
+  for f in $PANEL_FILES; do
+    [ -f "$HOME/.config/$f" ] && cp -p "$HOME/.config/$f" "$PANEL_BK/"
+  done
+  local island_val=off; island_wanted && island_val=on
+  if plasma_eval "$(sed -e "s|@ICON@|$icon|" -e "s|@ISLAND@|$island_val|" "$DATA/dock-layout.js")"; then
+    echo on > "$DOCK_STATE"
+    # Re-apply the Plasma Style so the new rounded panel and tiles load without a re-login.
+    plasma-apply-desktoptheme default >/dev/null 2>&1 || true
+    plasma-apply-desktoptheme cb-monitor >/dev/null 2>&1 || true
+    say "Dock on. Your old panel is saved in $PANEL_BK ('cb-theme dock off' puts it back)."
+  else
+    warn "Plasma didn't accept the dock layout (are widgets locked?). Putting your panel back..."
+    with_plasmashell_stopped restore_panel_files
+  fi
+}
+
+dock_off() {
+  [ "$(cat "$DOCK_STATE" 2>/dev/null)" = on ] || return 0
+  if [ ! -f "$PANEL_BK/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+    warn "no panel backup found in $PANEL_BK, so the dock stays. Edit the panel by hand."
+    return 1
+  fi
+  say "Restoring your panel (Plasma will restart for a moment)..."
+  with_plasmashell_stopped restore_panel_files
+  rm -f "$DOCK_STATE"
+}
+
+# ---------------------------------------------------------------- wallpaper
+WALL_PKG="$HOME/.local/share/wallpapers/CBMonitor"
+WALL_BK="$STATE_DIR/wallpaper-backup.tsv"   # screen <TAB> plugin <TAB> image, one line per desktop
+WALL_PREF="$STATE_DIR/wallpaper-pref"
+WALL_STATE="$STATE_DIR/wallpaper"
+
+plasma_eval_out() { # like plasma_eval, but prints what the script print()ed
+  dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
+    org.kde.PlasmaShell.evaluateScript "string:$1" 2>/dev/null \
+    | sed -n '2,$p' | sed '1s/^ *string "//; $s/"$//'
+}
+
+wait_plasmashell() { # plasmashell was just restarted: give it up to 15 s to answer scripts
+  local i
+  for i in $(seq 30); do
+    plasma_eval "print(1)" && return 0
+    sleep 0.5
+  done
+  return 1
+}
+
+wallpaper_on() {
+  [ -d "$WALL_PKG" ] || { warn "wallpaper not installed ($WALL_PKG). Re-run install.sh."; return 1; }
+  if [ "$(cat "$WALL_STATE" 2>/dev/null)" != on ]; then
+    local out
+    out="$(plasma_eval_out "var d=desktops(),o=[];for(var i=0;i<d.length;i++){d[i].currentConfigGroup=['Wallpaper','org.kde.image','General'];o.push(d[i].screen+'\\t'+d[i].wallpaperPlugin+'\\t'+d[i].readConfig('Image',''));}print(o.join('\\n'))")"
+    [ -n "$out" ] || { warn "couldn't read your current wallpaper, so it was left alone."; return 1; }
+    printf '%b\n' "$out" > "$WALL_BK"
+  fi
+  # One package, both looks: Plasma shows images_dark/ when the colour scheme is dark.
+  plasma_eval "var d=desktops();for(var i=0;i<d.length;i++){d[i].wallpaperPlugin='org.kde.image';d[i].currentConfigGroup=['Wallpaper','org.kde.image','General'];d[i].writeConfig('Image','$WALL_PKG/');d[i].writeConfig('FillMode',2);}" \
+    && echo on > "$WALL_STATE"
+}
+
+wallpaper_off() {
+  [ "$(cat "$WALL_STATE" 2>/dev/null)" = on ] || return 0
+  [ -f "$WALL_BK" ] || { rm -f "$WALL_STATE"; return 0; }
+  wait_plasmashell || { warn "Plasma isn't answering; wallpaper not restored (run 'cb-theme wallpaper off' later)."; return 1; }
+  local scr plug img js=""
+  while IFS=$'\t' read -r scr plug img; do
+    [ -n "$scr" ] || continue
+    js+="for(var i=0;i<d.length;i++)if(d[i].screen==$scr){d[i].wallpaperPlugin='$plug';"
+    [ "$plug" = org.kde.image ] && [ -n "$img" ] && \
+      js+="d[i].currentConfigGroup=['Wallpaper','org.kde.image','General'];d[i].writeConfig('Image','${img//\'/\\\'}');"
+    js+="}"
+  done < "$WALL_BK"
+  plasma_eval "var d=desktops();$js" && rm -f "$WALL_STATE"
+}
+
+snapshot() { # record the current, non-CB setup as "default"
+  local force="${1:-}"
+  if [ -f "$SNAP" ] && [ "$force" != force ]; then return 0; fi
+  local lnf; lnf="$(rd kdeglobals KDE LookAndFeelPackage)"
+  if [[ "$lnf" == org.cbmonitor.* ]] || [ "$(current)" != default ]; then
+    warn "CB Monitor is active, so there's nothing new to save. Run 'cb-theme default' first."
+    return 1
+  fi
+  mkdir -p "$STATE_DIR"
+  local bk; bk="$STATE_DIR/backup-$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$bk"
+  for f in kdeglobals plasmarc kwinrc ksplashrc konsolerc; do
+    [ -f "$HOME/.config/$f" ] && cp -p "$HOME/.config/$f" "$bk/"
+  done
+  local oc; oc="$(oc_conf)"; [ -n "$oc" ] && cp -p "$oc" "$bk/"
+  local stock_motd=1
+  # The flag only counts as yours if it existed without CB Monitor's own hook.
+  if [ -e "$MOTD_FLAG" ] && [ ! -e "$MOTD_HOOK" ]; then stock_motd=0; fi
+  {
+    printf '# Your theme before CB Monitor. Written %s\n' "$(date)"
+    printf 'LNF=%q\n' "$lnf"
+    printf 'SCHEME=%q\n' "$(rd kdeglobals General ColorScheme)"
+    printf 'PTHEME=%q\n' "$(rd plasmarc Theme name)"
+    printf 'DECO_LIB=%q\n' "$(rd kwinrc org.kde.kdecoration2 library)"
+    printf 'DECO_THEME=%q\n' "$(rd kwinrc org.kde.kdecoration2 theme)"
+    printf 'SPLASH_ENGINE=%q\n' "$(rd ksplashrc KSplash Engine)"
+    printf 'SPLASH_THEME=%q\n' "$(rd ksplashrc KSplash Theme)"
+    printf 'KONSOLE_PROFILE=%q\n' "$(rd konsolerc 'Desktop Entry' DefaultProfile)"
+    printf 'FIXED_FONT_OLD=%q\n' "$(rd kdeglobals General fixed)"
+    printf 'SCALE=%q\n' "$(rd kwinrc Plugins scaleEnabled)"
+    printf 'GLIDE=%q\n' "$(rd kwinrc Plugins glideEnabled)"
+    printf 'OPENCODE_THEME=%q\n' "$(oc_get)"
+    printf 'STOCK_MOTD=%q\n' "$stock_motd"
+    printf 'BACKUP=%q\n' "$bk"
+  } > "$SNAP"
+  say "Saved your current theme as the default (backup: $bk)."
+}
+
+apply_cb() { # day|night
+  local v="$1" lnf scheme aur prof label
+  if [ "$v" = night ]; then
+    lnf=org.cbmonitor.night.desktop; scheme=CBMonitorNight; aur=CBMonitorNight
+    prof="CB Monitor Night.profile"; label="CB Monitor (night)"
+  else
+    lnf=org.cbmonitor.day.desktop; scheme=CBMonitor; aur=CBMonitor
+    prof="CB Monitor.profile"; label="CB Monitor (day)"
+  fi
+  snapshot || { [ -f "$SNAP" ] || exit 1; }
+
+  plasma-apply-lookandfeel -a "$lnf" >/dev/null 2>&1 || warn "couldn't apply Global Theme $lnf"
+  plasma-apply-colorscheme "$scheme" >/dev/null 2>&1 || true
+  plasma-apply-desktoptheme cb-monitor >/dev/null 2>&1 || true
+  wr kwinrc org.kde.kdecoration2 library org.kde.kwin.aurorae
+  wr kwinrc org.kde.kdecoration2 theme "__aurorae__svg__$aur"
+  wr ksplashrc KSplash Engine KSplashQML
+  wr ksplashrc KSplash Theme "$lnf"
+
+  # Window animation: CB Scan Open replaces the stock open/close animations.
+  wr kwinrc Plugins cbscanopenEnabled true
+  wr kwinrc Plugins scaleEnabled false
+  wr kwinrc Plugins glideEnabled false
+
+  wr konsolerc "Desktop Entry" DefaultProfile "$prof"
+  wr kdeglobals General fixed "$FIXED_FONT"
+  oc_set cb-monitor   # one theme; OpenCode picks day/night from the terminal background
+
+  # Terminal welcome message + fastfetch layout.
+  mkdir -p "$BASHRCD" "$STATE_DIR"
+  install -m 644 "$DATA/motd.json" "$STATE_DIR/motd.json"
+  install -m 644 "$DATA/cb-monitor-motd.sh" "$MOTD_HOOK"
+  install -m 644 "$DATA/cb-monitor-fetch.sh" "$FETCH_HOOK"
+  touch "$MOTD_FLAG"
+
+  reload_kwin
+  kwin_effect unload scale; kwin_effect unload glide; kwin_effect load cbscanopen
+  [ "$(cat "$DOCK_PREF" 2>/dev/null)" != off ] && dock_on "$v"
+  [ "$(cat "$WALL_PREF" 2>/dev/null)" != off ] && wallpaper_on
+  echo "$v" > "$STATE"
+  say "Switched to $label. New Konsole windows use the matching profile."
+  notify "$label"
+}
+
+apply_default() {
+  if [ ! -f "$SNAP" ]; then
+    warn "no saved default yet. Nothing to restore (CB Monitor has never been switched on)."
+    exit 1
+  fi
+  # shellcheck source=/dev/null
+  . "$SNAP"
+  [ -n "${LNF:-}" ] && { plasma-apply-lookandfeel -a "$LNF" >/dev/null 2>&1 || warn "couldn't apply $LNF"; }
+  [ -n "${SCHEME:-}" ] && { plasma-apply-colorscheme "$SCHEME" >/dev/null 2>&1 || true; }
+  plasma-apply-desktoptheme "${PTHEME:-default}" >/dev/null 2>&1 || true
+  setor_del kwinrc org.kde.kdecoration2 library "${DECO_LIB:-}"
+  setor_del kwinrc org.kde.kdecoration2 theme "${DECO_THEME:-}"
+  setor_del ksplashrc KSplash Engine "${SPLASH_ENGINE:-}"
+  setor_del ksplashrc KSplash Theme "${SPLASH_THEME:-}"
+  wr kwinrc Plugins cbscanopenEnabled false
+  setor_del kwinrc Plugins scaleEnabled "${SCALE:-}"
+  setor_del kwinrc Plugins glideEnabled "${GLIDE:-}"
+  setor_del konsolerc "Desktop Entry" DefaultProfile "${KONSOLE_PROFILE:-}"
+  setor_del kdeglobals General fixed "${FIXED_FONT_OLD:-}"
+  [ "$(oc_get)" = cb-monitor ] && oc_set "${OPENCODE_THEME:-}"
+
+  rm -f "$MOTD_HOOK" "$FETCH_HOOK"
+  [ "${STOCK_MOTD:-1}" = 1 ] && rm -f "$MOTD_FLAG"
+
+  reload_kwin
+  kwin_effect unload cbscanopen
+  dock_off
+  wallpaper_off   # after dock_off: its panel restore must not undo this
+  [ "${SCALE:-true}" != false ] && kwin_effect load scale
+  [ "${GLIDE:-false}" = true ] && kwin_effect load glide
+  echo default > "$STATE"
+  say "Switched back to your default theme${LNF:+ ($LNF)}."
+  notify "Default theme"
+}
+
+status() {
+  say "Active:  $(current)"
+  if [ -f "$SNAP" ]; then
+    # shellcheck source=/dev/null
+    . "$SNAP"
+    say "Default: Global Theme '${LNF:-<system default>}', colours '${SCHEME:-<from Global Theme>}', Plasma Style '${PTHEME:-default}'"
+    say "Backup:  ${BACKUP:-none}"
+  else
+    say "Default: not recorded yet (it's saved the first time you switch to CB Monitor)."
+  fi
+}
+
+case "${1:-}" in
+  day|on)       require; apply_cb day ;;
+  night)        require; apply_cb night ;;
+  default|off)  require; apply_default ;;
+  cycle|toggle)
+    require
+    case "$(current)" in
+      default) apply_cb day ;;
+      day)     apply_cb night ;;
+      *)       apply_default ;;
+    esac ;;
+  status)       status ;;
+  save-default) require; snapshot force ;;
+  dock)
+    require
+    case "${2:-}" in
+      on)
+        echo on > "$DOCK_PREF"
+        case "$(current)" in
+          day|night) dock_on "$(current)" ;;
+          *) say "Dock will turn on next time you switch to CB Monitor (cb-theme day)." ;;
+        esac ;;
+      off) echo off > "$DOCK_PREF"; dock_off ;;
+      *) say "Dock: $(cat "$DOCK_STATE" 2>/dev/null || echo off)  (cb-theme dock on|off)" ;;
+    esac ;;
+  island)
+    require
+    case "${2:-}" in
+      on)
+        echo on > "$ISLAND_PREF"
+        [ -f "$ISLAND_DIR/metadata.json" ] || { warn "CB Island isn't installed. Run its install.sh first."; exit 1; }
+        if [ "$(cat "$DOCK_STATE" 2>/dev/null)" = on ]; then island_add && say "Island on."
+        else say "Island will appear with the dock (cb-theme dock on)."; fi ;;
+      off)
+        echo off > "$ISLAND_PREF"
+        [ "$(cat "$DOCK_STATE" 2>/dev/null)" = on ] && island_remove
+        say "Island off." ;;
+      *)
+        inst=no; [ -f "$ISLAND_DIR/metadata.json" ] && inst=yes
+        say "Island: $(cat "$ISLAND_PREF" 2>/dev/null || echo on) (installed: $inst)  (cb-theme island on|off)" ;;
+    esac ;;
+  wallpaper)
+    require
+    case "${2:-}" in
+      on)
+        echo on > "$WALL_PREF"
+        case "$(current)" in
+          day|night) wallpaper_on && say "CB Monitor wallpaper on." ;;
+          *) say "Wallpaper will turn on next time you switch to CB Monitor (cb-theme day)." ;;
+        esac ;;
+      off) echo off > "$WALL_PREF"; wallpaper_off && say "Your own wallpaper is back." ;;
+      *) say "Wallpaper: $(cat "$WALL_STATE" 2>/dev/null || echo off)  (cb-theme wallpaper on|off)" ;;
+    esac ;;
+  -h|--help|help|"") sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) warn "unknown command '$1'. Try: cb-theme help"; exit 2 ;;
+esac

@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [{"Name": "CB Monitor theme"}],
+        "Category": "Window Open/Close Animation",
+        "Description": "Windows open as a line that scans across, then grows to full height. Closing plays it in reverse.",
+        "EnabledByDefault": false,
+        "Id": "cbscanopen",
+        "License": "MIT",
+        "Name": "CB Scan Open"
+    },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+    "X-Plasma-API": "javascript"
+}

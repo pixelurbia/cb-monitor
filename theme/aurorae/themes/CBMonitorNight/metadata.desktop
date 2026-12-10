@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=CB Monitor Night
+Comment=Square title strip that inverts when the window is active
+X-KDE-PluginInfo-Name=CBMonitorNight
+X-KDE-PluginInfo-Author=CB Monitor theme
+X-KDE-PluginInfo-Version=0.2.0
+X-KDE-PluginInfo-License=MIT
