@@ -22,6 +22,7 @@ INSTALLED=(
   "$SHARE/aurorae/themes/CBMonitor"
   "$SHARE/aurorae/themes/CBMonitorNight"
   "$SHARE/kwin/effects/cbscanopen"
+  "$SHARE/kwin/scripts/cbsolid"
   "$SHARE/konsole/CB-Monitor.colorscheme"
   "$SHARE/konsole/CB-Monitor-Night.colorscheme"
   "$SHARE/konsole/CB Monitor.profile"
@@ -46,13 +47,14 @@ fi
 python3 -I "$HERE/build/build.py" >/dev/null
 python3 -I "$HERE/build/konsole.py" >/dev/null
 python3 -I "$HERE/build/opencode.py" >/dev/null
-python3 -I "$HERE/build/wallpaper.py" >/dev/null
+# Wallpapers are pre-rendered in the repo; re-render only when rsvg-convert is available.
+if command -v rsvg-convert >/dev/null; then python3 -I "$HERE/build/wallpaper.py" >/dev/null; fi
 
 mkdir -p "$SHARE" "$BIN" "$DATA" "$SHARE/konsole" "$SHARE/applications"
 # Theme packages: theme/ mirrors ~/.local/share.
 for d in color-schemes plasma/desktoptheme/cb-monitor plasma/look-and-feel/org.cbmonitor.day.desktop \
          plasma/look-and-feel/org.cbmonitor.night.desktop aurorae/themes/CBMonitor \
-         aurorae/themes/CBMonitorNight kwin/effects/cbscanopen; do
+         aurorae/themes/CBMonitorNight kwin/effects/cbscanopen kwin/scripts/cbsolid; do
   if [ -d "$HERE/theme/$d" ] && [ "$d" != color-schemes ]; then
     rm -rf -- "$SHARE/$d"
     mkdir -p "$(dirname "$SHARE/$d")"
@@ -67,7 +69,7 @@ install -m 644 "$HERE/konsole/"*.colorscheme "$HERE/konsole/"*.profile "$SHARE/k
 install -m 644 "$HERE/motd/cb-motd.json" "$DATA/motd.json"
 install -m 644 "$HERE/motd/cb-monitor-motd.sh" "$DATA/cb-monitor-motd.sh"
 install -m 644 "$HERE/shell/cb-monitor-fetch.sh" "$HERE/shell/fastfetch.jsonc" "$HERE/shell/logo.txt" \
-  "$HERE/shell/dock-layout.js" "$HERE/theme/cb-monitor/"launcher-*.svg "$DATA/"
+  "$HERE/shell/dock-layout.js" "$HERE/shell/kwin-glass.py" "$HERE/theme/cb-monitor/"launcher-*.svg "$DATA/"
 # Drop Plasma's cached copy of the CB style so changed SVGs are picked up.
 rm -f "$HOME/.cache/"plasma_theme_cb-monitor* "$HOME/.cache/"plasma-svgelements-cb-monitor* 2>/dev/null || true
 

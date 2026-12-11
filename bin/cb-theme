@@ -9,6 +9,9 @@
 #   cb-theme dock on|off    floating dock + tray pill instead of your panel (on by default)
 #   cb-theme wallpaper on|off   CB Monitor wallpaper while CB is active (on by default)
 #   cb-theme island on|off  clock/media island at the top centre (needs the CB Island widget)
+#   cb-theme icons hide|show    desktop icons hidden while CB is active (hidden by default)
+#   cb-theme glass on|off [N M] slightly see-through windows, N% focused / M% unfocused (100 / 88)
+#                           Meta+Ctrl+O keeps the focused window solid while unfocused (toggle)
 #   cb-theme save-default   re-record your current (non-CB) setup as the default
 #
 # The first switch to CB Monitor records your current settings in
@@ -221,6 +224,53 @@ wallpaper_off() {
   plasma_eval "var d=desktops();$js" && rm -f "$WALL_STATE"
 }
 
+# ---------------------------------------------------------------- glass (window opacity rules)
+GLASS_PREF="$STATE_DIR/glass-pref"   # "off", or "on [active inactive]"
+
+glass_apply() { # on [a i] | off
+  python3 -I "$DATA/kwin-glass.py" "$@" >/dev/null || { warn "couldn't update ~/.config/kwinrulesrc"; return 1; }
+  dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 || true
+  # CB Solid Window script (Meta+Ctrl+O): only needed while glass is on.
+  if [ "$1" = on ]; then
+    wr kwinrc Plugins cbsolidEnabled true
+    dbus-send --session --type=method_call --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1 || true
+  else
+    wr kwinrc Plugins cbsolidEnabled false
+    dbus-send --session --type=method_call --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript string:cbsolid >/dev/null 2>&1 || true
+  fi
+}
+
+# ---------------------------------------------------------------- desktop icons
+# Folder View shows whatever folder its "url" points at; pointing it at an empty
+# folder hides the icons without touching ~/Desktop.
+ICONS_EMPTY="$DATA/empty-desktop"
+ICONS_BK="$STATE_DIR/icons-backup.tsv"     # screen <TAB> url ("" = Plasma's default, desktop:/)
+ICONS_PREF="$STATE_DIR/icons-pref"
+ICONS_STATE="$STATE_DIR/icons"
+
+icons_hide() {
+  mkdir -p "$ICONS_EMPTY"
+  if [ "$(cat "$ICONS_STATE" 2>/dev/null)" != hidden ]; then
+    local out
+    out="$(plasma_eval_out "var d=desktops(),o=[];for(var i=0;i<d.length;i++){if(d[i].type!='org.kde.plasma.folder')continue;d[i].currentConfigGroup=['General'];o.push(d[i].screen+'\\t'+d[i].readConfig('url',''));}print(o.join('\\n'))")"
+    printf '%b\n' "$out" > "$ICONS_BK"
+  fi
+  plasma_eval "var d=desktops();for(var i=0;i<d.length;i++){if(d[i].type!='org.kde.plasma.folder')continue;d[i].currentConfigGroup=['General'];d[i].writeConfig('url','file://$ICONS_EMPTY');}" \
+    && echo hidden > "$ICONS_STATE"
+}
+
+icons_show() {
+  [ "$(cat "$ICONS_STATE" 2>/dev/null)" = hidden ] || return 0
+  wait_plasmashell || { warn "Plasma isn't answering; icons not restored (run 'cb-theme icons show' later)."; return 1; }
+  local scr url js=""
+  while IFS=$'\t' read -r scr url; do
+    [ -n "$scr" ] || continue
+    js+="for(var i=0;i<d.length;i++)if(d[i].screen==$scr&&d[i].type=='org.kde.plasma.folder'){d[i].currentConfigGroup=['General'];d[i].writeConfig('url','${url:-desktop:/}');}"
+  done < "$ICONS_BK"
+  [ -n "$js" ] || js="for(var i=0;i<d.length;i++)if(d[i].type=='org.kde.plasma.folder'){d[i].currentConfigGroup=['General'];d[i].writeConfig('url','desktop:/');}"
+  plasma_eval "var d=desktops();$js" && rm -f "$ICONS_STATE"
+}
+
 snapshot() { # record the current, non-CB setup as "default"
   local force="${1:-}"
   if [ -f "$SNAP" ] && [ "$force" != force ]; then return 0; fi
@@ -298,6 +348,9 @@ apply_cb() { # day|night
   kwin_effect unload scale; kwin_effect unload glide; kwin_effect load cbscanopen
   [ "$(cat "$DOCK_PREF" 2>/dev/null)" != off ] && dock_on "$v"
   [ "$(cat "$WALL_PREF" 2>/dev/null)" != off ] && wallpaper_on
+  [ "$(cat "$ICONS_PREF" 2>/dev/null)" != show ] && icons_hide
+  read -r g ga gi < "$GLASS_PREF" 2>/dev/null || g=on
+  [ "$g" != off ] && glass_apply on ${ga:-} ${gi:-}
   echo "$v" > "$STATE"
   say "Switched to $label. New Konsole windows use the matching profile."
   notify "$label"
@@ -331,6 +384,8 @@ apply_default() {
   kwin_effect unload cbscanopen
   dock_off
   wallpaper_off   # after dock_off: its panel restore must not undo this
+  glass_apply off
+  icons_show
   [ "${SCALE:-true}" != false ] && kwin_effect load scale
   [ "${GLIDE:-false}" = true ] && kwin_effect load glide
   echo default > "$STATE"
@@ -403,6 +458,30 @@ case "${1:-}" in
       off) echo off > "$WALL_PREF"; wallpaper_off && say "Your own wallpaper is back." ;;
       *) say "Wallpaper: $(cat "$WALL_STATE" 2>/dev/null || echo off)  (cb-theme wallpaper on|off)" ;;
     esac ;;
-  -h|--help|help|"") sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+  icons)
+    require
+    case "${2:-}" in
+      hide)
+        echo hide > "$ICONS_PREF"
+        case "$(current)" in
+          day|night) icons_hide && say "Desktop icons hidden (your ~/Desktop folder is untouched)." ;;
+          *) say "Icons will hide next time you switch to CB Monitor (cb-theme day)." ;;
+        esac ;;
+      show) echo show > "$ICONS_PREF"; icons_show && say "Desktop icons are back." ;;
+      *) say "Desktop icons: $(cat "$ICONS_STATE" 2>/dev/null || echo shown)  (cb-theme icons hide|show)" ;;
+    esac ;;
+  glass)
+    require
+    case "${2:-}" in
+      on)
+        echo "on ${3:-} ${4:-}" > "$GLASS_PREF"
+        case "$(current)" in
+          day|night) glass_apply on ${3:-} ${4:-} && say "Windows are now slightly see-through." ;;
+          *) say "Glass will turn on next time you switch to CB Monitor (cb-theme day)." ;;
+        esac ;;
+      off) echo off > "$GLASS_PREF"; glass_apply off && say "Windows are opaque again." ;;
+      *) say "Glass: $(grep -q cb-monitor-glass ~/.config/kwinrulesrc 2>/dev/null && echo on || echo off)  (cb-theme glass on|off [focused% unfocused%])" ;;
+    esac ;;
+  -h|--help|help|"") sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) warn "unknown command '$1'. Try: cb-theme help"; exit 2 ;;
 esac

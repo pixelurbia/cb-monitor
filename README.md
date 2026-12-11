@@ -65,10 +65,17 @@ cb-theme status
 cb-theme dock on|off      # the CB dock layout, or your own panels back
 cb-theme wallpaper on|off # the CB wallpaper, or your own back
 cb-theme island on|off    # the CB Island at the top centre
+cb-theme icons hide|show  # hide desktop icons while CB is active (your ~/Desktop is untouched)
+cb-theme glass on|off     # unfocused windows slightly see-through (default 100% / 88%)
+cb-theme glass on 100 95  # custom focused % / unfocused %
 ```
 
 There's also a **CB Monitor Theme** launcher entry: click it to cycle, or right-click for day / night /
 default. Pin it to the panel for a one-click switch.
+
+**Keep one window solid:** with glass on, press **Meta+Ctrl+O** in a window to keep it fully opaque
+when it loses focus; press it again to undo. It lasts until the window closes. Change the key in
+System Settings → Shortcuts → KWin → "CB Solid Window". Games, Steam and video players are always solid.
 
 ## Uninstall
 
@@ -87,6 +94,7 @@ cb-theme island off
 | Window decoration (day, night) | `~/.local/share/aurorae/themes/` | `build/build.py` |
 | Global themes + boot-readout splash | `~/.local/share/plasma/look-and-feel/org.cbmonitor.*` | `build/build.py`, `build/splash/Splash.qml` |
 | Scan-open window animation | `~/.local/share/kwin/effects/cbscanopen/` | `theme/kwin/effects/` |
+| Glass window rules + Meta+Ctrl+O "solid window" script | `~/.config/kwinrulesrc` (two `cb-monitor-*` rules), `~/.local/share/kwin/scripts/cbsolid/` | `shell/kwin-glass.py`, `theme/kwin/scripts/` |
 | Konsole schemes + profiles | `~/.local/share/konsole/` | `build/konsole.py` |
 | Terminal welcome message, fastfetch layout | `~/.local/share/cb-monitor/`, linked from `~/.bashrc.d/` while active | `motd/`, `shell/` |
 | Dock + tray pill + island panel | applied by `cb-theme`; your panels are saved to `~/.config/cb-monitor/panel-backup/` | `shell/dock-layout.js` |

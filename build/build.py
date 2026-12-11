@@ -23,14 +23,16 @@ DAY = dict(
     button="#e2e5e0", button_alt="#d9dcd7",
     ink="#121314", ink2="#4a4d50", rule="#9a9d9f",
     housing="#16181b", on_housing="#eef0ec", alert="#c4283a",
-    sel_bg="#121314", sel_fg="#eef0ec", sel_alt="#2a2d31", sel_dim="#c9ccce",
+    # Selection is a mid-tone, readable with BOTH the normal and the "selected" text colour:
+    # some views (Dolphin's Places sidebar) draw selected rows with normal text.
+    sel_bg="#c2c5c7", sel_fg="#121314", sel_alt="#b6b9bc", sel_dim="#4a4d50",
 )
 NIGHT = dict(
     screen="#16181b", screen_alt="#1d2023", view="#0f1011", view_alt="#16181b",
     button="#22252a", button_alt="#2a2d31",
     ink="#e6e8e4", ink2="#9a9d9f", rule="#5b5f63",
     housing="#0b0c0d", on_housing="#e6e8e4", alert="#ff5a6a",
-    sel_bg="#e6e8e4", sel_fg="#0f1011", sel_alt="#c7cac5", sel_dim="#4a4d50",
+    sel_bg="#45494d", sel_fg="#e6e8e4", sel_alt="#3a3e42", sel_dim="#c7cac5",
 )
 
 
