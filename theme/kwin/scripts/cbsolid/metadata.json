@@ -2,7 +2,7 @@
     "KPackageStructure": "KWin/Script",
     "KPlugin": {
         "Authors": [{"Name": "CB Monitor theme"}],
-        "Description": "Meta+Ctrl+O keeps the focused window fully opaque even when it loses focus (toggle). Works with the CB Monitor glass rule.",
+        "Description": "Ctrl+0 keeps the focused window fully opaque even when it loses focus (toggle). Works with the CB Monitor glass rule.",
         "EnabledByDefault": false,
         "Id": "cbsolid",
         "License": "MIT",

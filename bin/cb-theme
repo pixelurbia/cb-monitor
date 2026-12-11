@@ -11,7 +11,7 @@
 #   cb-theme island on|off  clock/media island at the top centre (needs the CB Island widget)
 #   cb-theme icons hide|show    desktop icons hidden while CB is active (hidden by default)
 #   cb-theme glass on|off [N M] slightly see-through windows, N% focused / M% unfocused (100 / 88)
-#                           Meta+Ctrl+O keeps the focused window solid while unfocused (toggle)
+#                           Ctrl+0 keeps the focused window solid while unfocused (toggle)
 #   cb-theme save-default   re-record your current (non-CB) setup as the default
 #
 # The first switch to CB Monitor records your current settings in
@@ -230,7 +230,7 @@ GLASS_PREF="$STATE_DIR/glass-pref"   # "off", or "on [active inactive]"
 glass_apply() { # on [a i] | off
   python3 -I "$DATA/kwin-glass.py" "$@" >/dev/null || { warn "couldn't update ~/.config/kwinrulesrc"; return 1; }
   dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 || true
-  # CB Solid Window script (Meta+Ctrl+O): only needed while glass is on.
+  # CB Solid Window script (Ctrl+0): only needed while glass is on.
   if [ "$1" = on ]; then
     wr kwinrc Plugins cbsolidEnabled true
     dbus-send --session --type=method_call --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1 || true

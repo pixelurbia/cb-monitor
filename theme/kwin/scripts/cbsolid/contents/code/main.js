@@ -4,6 +4,7 @@
 // Pins last until the window closes (or the toggle is pressed again).
 
 var pinned = [];   // windows kept solid
+var watched = [];  // windows whose signals are connected (KWin windows can't take custom properties)
 
 function isPinned(w) { return pinned.indexOf(w) >= 0; }
 
@@ -16,8 +17,8 @@ function osd(text, icon) {
 }
 
 function watch(w) {
-    if (!w || w.cbSolidWatched) return;
-    w.cbSolidWatched = true;
+    if (!w || watched.indexOf(w) >= 0) return;
+    watched.push(w);
     w.activeChanged.connect(function () { keepSolid(w); });
     w.opacityChanged.connect(function () { keepSolid(w); });
 }
@@ -40,7 +41,9 @@ function toggle() {
 workspace.windowRemoved.connect(function (w) {
     var i = pinned.indexOf(w);
     if (i >= 0) pinned.splice(i, 1);
+    i = watched.indexOf(w);
+    if (i >= 0) watched.splice(i, 1);
 });
 
 registerShortcut("CB Solid Window", "CB Monitor: keep this window solid when unfocused (toggle)",
-                 "Meta+Ctrl+O", toggle);
+                 "Ctrl+0", toggle);
