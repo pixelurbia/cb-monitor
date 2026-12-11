@@ -18,6 +18,7 @@ Original artwork only; no Sunrise assets.
 
 - **Theme:** day and night colour schemes, a Plasma style, window decorations, global themes with a
   boot-readout splash screen, a "scan-open" window animation, and the B612 Mono font.
+- **Glass windows:** unfocused windows are slightly see-through; press **Ctrl+0** to keep one window solid.
 - **Dock layout:** a floating centred dock (app-grid launcher + icon-only task manager) and a small tray
   pill at the bottom right.
 - **Wallpaper:** a planet, an orbital ring and a GN-particle trail, in day and night versions at four sizes.
@@ -76,6 +77,8 @@ default. Pin it to the panel for a one-click switch.
 **Keep one window solid:** with glass on, press **Ctrl+0** in a window to keep it fully opaque
 when it loses focus; press it again to undo. It lasts until the window closes. Change the key in
 System Settings → Shortcuts → KWin → "CB Solid Window". Games, Steam and video players are always solid.
+Ctrl+0 is a desktop-wide shortcut, so apps that use it to reset zoom (browsers, Dolphin, Konsole) no longer
+get it; pick another key there if you need that.
 
 ## Uninstall
 
