@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [{"Name": "CB Monitor theme"}],
+        "Description": "Animated CB Monitor login backdrop: falling particles, a planet horizon, spinning reticle rings and lock-on brackets that snap onto the login box.",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "org.cbmonitor.lockon",
+        "License": "MIT",
+        "Name": "CB Lock-On"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

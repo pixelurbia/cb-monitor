@@ -19,6 +19,8 @@ Original artwork only; no Sunrise assets.
 - **Theme:** day and night colour schemes, a Plasma style, window decorations, global themes with a
   boot-readout splash screen, a "scan-open" window animation, and the B612 Mono font.
 - **Glass windows:** unfocused windows are slightly see-through; press **Ctrl+0** to keep one window solid.
+- **Login screen backdrop (CB Lock-On):** an animated wallpaper for Plasma Login Manager: falling particles,
+  a planet horizon, spinning reticle rings and lock-on brackets around the login box. See [Login screen](#login-screen).
 - **Dock layout:** a floating centred dock (app-grid launcher + icon-only task manager) and a small tray
   pill at the bottom right.
 - **Wallpaper:** a planet, an orbital ring and a GN-particle trail, in day and night versions at four sizes.
@@ -80,6 +82,21 @@ System Settings → Shortcuts → KWin → "CB Solid Window". Games, Steam and v
 Ctrl+0 is a desktop-wide shortcut, so apps that use it to reset zoom (browsers, Dolphin, Konsole) no longer
 get it; pick another key there if you need that.
 
+## Login screen
+
+![CB Lock-On](docs/login-lockon.png)
+
+Plasma 6.6+ uses **Plasma Login Manager** (not SDDM). It draws its own login box, so a theme can only change the
+**wallpaper** and the **colours/font** synced from your desktop. CB Lock-On is that wallpaper:
+
+```bash
+./login/install-login.sh        # asks for sudo to copy into the login screen's home (/var/lib/plasmalogin)
+```
+
+Then System Settings → **Login Screen**: set *Wallpaper type* to **CB Lock-On** (its settings move and resize the
+brackets to frame the login box) and apply/sync your Plasma settings so the box uses the CB colours and B612 Mono.
+It also works as a desktop wallpaper. Remove with `./login/install-login.sh --remove`.
+
 ## Uninstall
 
 ```bash
@@ -105,6 +122,7 @@ cb-theme island off
 | Wallpaper (day + night, 4 sizes) | `~/.local/share/wallpapers/CBMonitor` (your old one is remembered) | `build/wallpaper.py` |
 | `cb-theme` command | `~/.local/bin/` | `bin/cb-theme` |
 | B612 Mono font (OFL) | `~/.local/share/fonts/B612Mono/` | `fonts/` |
+| CB Lock-On login backdrop | `~/.local/share/plasma/wallpapers/org.cbmonitor.lockon`, `/var/lib/plasmalogin/.local/share/` (sudo) | `login/` |
 | CB Island widget + panel layout | `~/.local/share/plasma/plasmoids/org.cbmonitor.island*` | `island/` |
 
 ## Customising
