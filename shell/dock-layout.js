@@ -17,7 +17,13 @@ for (var i = 0; i < old.length && !launchers; i++) {
         launchers = ws[j].readConfig("launchers", "");
     }
 }
+// Remove the old panels, except the CB Island's: leaving it in place keeps the island's settings
+// (Plasma forgets a widget's settings when its panel goes).
+var hasIsland = false;
 for (var i = 0; i < old.length; i++) {
+    if (old[i].widgets("org.cbmonitor.island").length) {
+        if (ISLAND === "on") { hasIsland = true; continue; }
+    }
     old[i].remove();
 }
 
@@ -51,7 +57,7 @@ tray.hiding = "none";
 tray.addWidget("org.kde.plasma.systemtray");
 tray.addWidget("org.kde.plasma.digitalclock");
 
-if (ISLAND === "on") {
+if (ISLAND === "on" && !hasIsland) {
     // No-background panel layout from the island install (falls back to a normal panel).
     var top;
     try { top = new Panel("org.cbmonitor.islandpanel"); } catch (e) { top = null; }

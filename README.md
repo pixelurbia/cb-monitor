@@ -1,18 +1,19 @@
 # CB Monitor
 
 A monochrome KDE Plasma 6 desktop modelled on the black-and-white Celestial Being screens in
-*Mobile Suit Gundam 00*, plus **CB Island**, a Dynamic-Island-style status widget for the top of the
-screen. Built and tested on Bazzite (Fedora Atomic, Wayland); it should work on any Plasma 6 desktop.
+*Mobile Suit Gundam 00*. Built and tested on Bazzite (Fedora Atomic, Wayland); it should work on any Plasma 6 desktop.
 Everything installs into your home folder: no root, no layered packages.
 
 Original artwork only; no Sunrise assets.
 
 ![Day wallpaper](docs/wallpaper-day.png)
 
-| | |
-|---|---|
-| ![Calendar](docs/island-calendar.png) | ![Ask](docs/island-ask.png) |
-| ![Focus](docs/island-focus.png) | ![System](docs/island-system.png) |
+**Companion project: [CB Island](https://github.com/pixelurbia/cb-island)**, a Dynamic-Island-style status
+widget for the top of the screen (search, music, notifications, focus timer, calendar, quick controls,
+clipboard, file shelf, system stats, AI usage and an Ask box). It's a separate repo and works on any Plasma 6
+desktop; with this theme, `cb-theme island on` places it and fits it around the CB dock.
+
+![CB Island](https://raw.githubusercontent.com/pixelurbia/cb-island/main/docs/island-calendar.png)
 
 ## What's in it
 
@@ -27,16 +28,14 @@ Original artwork only; no Sunrise assets.
 - **Terminal:** Konsole colour schemes and profiles, a welcome message and a fastfetch layout.
 - **OpenCode theme** that follows the terminal's day/night.
 - **`cb-theme`:** one command to switch between day, night and your own theme.
-- **[CB Island](island/README.md):** the top-centre island widget, with tabs for music, notifications,
-  a focus timer, reminders, calendar (Proton Calendar and other ICS links), system stats, AI usage,
-  and an Ask box for Claude or a local model.
+- **Works with [CB Island](https://github.com/pixelurbia/cb-island)** (separate install): `cb-theme island`
+  puts it at the top centre and keeps it there when you switch themes or toggle the dock.
 
 ## Requirements
 
 - KDE Plasma 6 (Wayland or X11)
 - `python3` (preinstalled on Plasma distros)
-- Optional: [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or another AI CLI for the
-  island's Ask tab; LM Studio or Ollama for local models
+- Optional: [CB Island](https://github.com/pixelurbia/cb-island) for the top-centre island widget
 
 ## Install
 
@@ -46,8 +45,13 @@ cd cb-monitor
 
 ./install.sh            # install the theme files (doesn't switch anything yet)
 cb-theme day            # switch to CB Monitor, white screens   (or: cb-theme night)
+```
 
-./island/install.sh     # install the CB Island widget
+Optional, the island widget (its own repo):
+
+```bash
+git clone https://github.com/pixelurbia/cb-island.git
+cd cb-island && ./install.sh && cd ..
 cb-theme island on      # put the island at the top of the screen
 ```
 
@@ -101,8 +105,7 @@ It also works as a desktop wallpaper. Remove with `./login/install-login.sh --re
 ## Uninstall
 
 ```bash
-cb-theme island off
-./island/install.sh --remove
+cb-theme island off                   # if you use CB Island; then ./install.sh --remove in its folder
 ./install.sh --remove     # switches back to your theme and removes everything
 ```
 
@@ -118,21 +121,19 @@ cb-theme island off
 | Glass window rules + Ctrl+0 "solid window" script | `~/.config/kwinrulesrc` (two `cb-monitor-*` rules), `~/.local/share/kwin/scripts/cbsolid/` | `shell/kwin-glass.py`, `theme/kwin/scripts/` |
 | Konsole schemes + profiles | `~/.local/share/konsole/` | `build/konsole.py` |
 | Terminal welcome message, fastfetch layout | `~/.local/share/cb-monitor/`, linked from `~/.bashrc.d/` while active | `motd/`, `shell/` |
-| Dock + tray pill + island panel | applied by `cb-theme`; your panels are saved to `~/.config/cb-monitor/panel-backup/` | `shell/dock-layout.js` |
+| Dock + tray pill (+ the CB Island panel, if installed) | applied by `cb-theme`; your panels are saved to `~/.config/cb-monitor/panel-backup/` | `shell/dock-layout.js` |
 | OpenCode theme | `~/.config/opencode/themes/cb-monitor.json` | `build/opencode.py` |
 | Wallpaper (day + night, 4 sizes) | `~/.local/share/wallpapers/CBMonitor` (your old one is remembered) | `build/wallpaper.py` |
 | `cb-theme` command | `~/.local/bin/` | `bin/cb-theme` |
 | B612 Mono font (OFL) | `~/.local/share/fonts/B612Mono/` | `fonts/` |
 | CB Lock-On login backdrop | `~/.local/share/plasma/wallpapers/org.cbmonitor.lockon`, `/var/lib/plasmalogin/.local/share/` (sudo) | `login/` |
-| CB Island widget + panel layout | `~/.local/share/plasma/plasmoids/org.cbmonitor.island*` | `island/` |
 
 ## Customising
 
 Colours live in `build/build.py` (`DAY` / `NIGHT`) and `build/konsole.py`. Change them, re-run
 `./install.sh`, then `cb-theme day` (or `night`).
 
-The island is plain QML and Python: see [island/README.md](island/README.md) for its settings, files and
-troubleshooting.
+CB Island's settings, files and troubleshooting are in [its README](https://github.com/pixelurbia/cb-island#readme).
 
 ## Licence
 

@@ -2,5 +2,5 @@
 build/.fc/
 __pycache__/
 *.pyc
-# old planning notes (superseded by island/README.md)
+# old planning notes (the island now lives at github.com/pixelurbia/cb-island)
 docs/island-widget-plan.md

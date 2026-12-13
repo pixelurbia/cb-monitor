@@ -8,7 +8,7 @@
 #   cb-theme status     show what's active and what "default" means
 #   cb-theme dock on|off    floating dock + tray pill instead of your panel (on by default)
 #   cb-theme wallpaper on|off   CB Monitor wallpaper while CB is active (on by default)
-#   cb-theme island on|off  clock/media island at the top centre (needs the CB Island widget)
+#   cb-theme island on|off  clock/media island at the top centre (needs CB Island: github.com/pixelurbia/cb-island)
 #   cb-theme island screen [N|auto]  list screens, or put the island on screen N (auto = primary monitor)
 #   cb-theme icons hide|show    desktop icons hidden while CB is active (hidden by default)
 #   cb-theme glass on|off [N M] slightly see-through windows, N% focused / M% unfocused (100 / 88)
@@ -160,7 +160,12 @@ island_screen_js() { # JS that sets `var isc` to the island's screen
   if [ "$n" = auto ]; then printf '%svar isc=prim;' "$(primary_js)"; else printf 'var isc=(%s<screenCount)?%s:0;' "$n" "$n"; fi
 }
 
+ISLAND_URL="https://github.com/pixelurbia/cb-island"
+island_cmd() { command -v cb-island-panel >/dev/null 2>&1; }   # installed by CB Island's install.sh
+
 island_add() { # add the top island panel unless one exists already (on the saved screen, if it exists)
+  # CB Island's own command keeps the widget's settings across off/on; use it when it's there.
+  if island_cmd; then cb-island-panel on >/dev/null; return; fi
   plasma_eval "$(island_screen_js)var p=panels(),found=false;for(var i=0;i<p.length;i++)if(p[i].widgets('$ISLAND_ID').length)found=true;if(!found){var top=null;try{top=new Panel('org.cbmonitor.islandpanel');}catch(e){}if(!top)top=new Panel('org.kde.panel');top.screen=isc;top.location='top';top.height=$ISLAND_H;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='none';top.addWidget('$ISLAND_ID');}"
 }
 
@@ -173,6 +178,7 @@ island_screens() { # list screens as Plasma numbers them
 }
 
 island_remove() {
+  if island_cmd; then cb-island-panel off >/dev/null; return; fi
   plasma_eval "var p=panels();for(var i=0;i<p.length;i++)if(p[i].widgets('$ISLAND_ID').length)p[i].remove();"
 }
 
@@ -477,7 +483,7 @@ case "${1:-}" in
     case "${2:-}" in
       on)
         echo on > "$ISLAND_PREF"
-        [ -f "$ISLAND_DIR/metadata.json" ] || { warn "CB Island isn't installed. Run its install.sh first."; exit 1; }
+        [ -f "$ISLAND_DIR/metadata.json" ] || { warn "CB Island isn't installed. Get it from $ISLAND_URL (git clone, then ./install.sh)."; exit 1; }
         island_add && say "Island on (screen $(island_screen))." ;;
       off)
         echo off > "$ISLAND_PREF"
