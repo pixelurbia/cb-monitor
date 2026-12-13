@@ -93,8 +93,8 @@ Plasma 6.6+ uses **Plasma Login Manager** (not SDDM). It draws its own login box
 ./login/install-login.sh        # asks for sudo to copy into the login screen's home (/var/lib/plasmalogin)
 ```
 
-Then System Settings → **Login Screen**: set *Wallpaper type* to **CB Lock-On** (its settings move and resize the
-brackets to frame the login box) and apply/sync your Plasma settings so the box uses the CB colours and B612 Mono.
+The script also selects it, with a drop-in at `/etc/plasmalogin.conf.d/cb-lockon.conf`. Optionally, in System Settings →
+**Login Screen**, apply/sync your Plasma settings so the login box itself uses the CB colours and B612 Mono.
 It also works as a desktop wallpaper. Remove with `./login/install-login.sh --remove`.
 
 ## Uninstall

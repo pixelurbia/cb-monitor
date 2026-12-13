@@ -15,7 +15,8 @@ GREETER_HOME=$(getent passwd plasmalogin | cut -d: -f6 || true)
 
 if [[ "${1:-}" == "--remove" ]]; then
   rm -rf "$HOME/.local/share/plasma/wallpapers/$ID"
-  [ -n "$GREETER_HOME" ] && sudo rm -rf "$GREETER_HOME/.local/share/plasma/wallpapers/$ID" "$GREETER_HOME/.local/share/fonts/B612Mono"
+  [ -n "$GREETER_HOME" ] && sudo rm -rf "$GREETER_HOME/.local/share/plasma/wallpapers/$ID" "$GREETER_HOME/.local/share/fonts/B612Mono" \
+    /etc/plasmalogin.conf.d/cb-lockon.conf
   echo "Removed CB Lock-On. Pick another wallpaper in System Settings → Login Screen if it was selected."
   exit 0
 fi
@@ -38,7 +39,11 @@ sudo rm -rf "$GREETER_HOME/.local/share/plasma/wallpapers/$ID" "$GREETER_HOME/.l
 sudo cp -r "$HERE/$ID" "$GREETER_HOME/.local/share/plasma/wallpapers/$ID"
 sudo cp -r "$FONTS" "$GREETER_HOME/.local/share/fonts/B612Mono"
 sudo chown -R plasmalogin:plasmalogin "$GREETER_HOME/.local/share/plasma/wallpapers/$ID" "$GREETER_HOME/.local/share/fonts/B612Mono"
+# Select it: a drop-in in /etc/plasmalogin.conf.d ([Greeter] WallpaperPluginId), read by the login screen.
+sudo install -d /etc/plasmalogin.conf.d
+printf '# CB Monitor: animated CB Lock-On login backdrop (remove this file for the default)\n[Greeter]\nWallpaperPluginId=%s\nWallpaperPlugin=%s\n' "$ID" "$ID" \
+  | sudo tee /etc/plasmalogin.conf.d/cb-lockon.conf >/dev/null
 echo
-echo "Done. Now open System Settings → Login Screen:"
-echo "  1. Wallpaper type: CB Lock-On  (its settings adjust the bracket size to frame the login box)"
-echo "  2. Apply Plasma settings / sync, so the login box uses the CB Monitor colours and font"
+echo "Done: the login screen now uses CB Lock-On (log out to see it)."
+echo "Optional: System Settings → Login Screen → apply/sync Plasma settings, so the login box itself"
+echo "uses the CB Monitor colours and font."
