@@ -9,7 +9,7 @@
 #   cb-theme dock on|off    floating dock + tray pill instead of your panel (on by default)
 #   cb-theme wallpaper on|off   CB Monitor wallpaper while CB is active (on by default)
 #   cb-theme island on|off  clock/media island at the top centre (needs the CB Island widget)
-#   cb-theme island screen [N]  list screens, or put the island on screen N (0 = primary)
+#   cb-theme island screen [N|auto]  list screens, or put the island on screen N (auto = primary monitor)
 #   cb-theme icons hide|show    desktop icons hidden while CB is active (hidden by default)
 #   cb-theme glass on|off [N M] slightly see-through windows, N% focused / M% unfocused (100 / 88)
 #                           Ctrl+0 keeps the focused window solid while unfocused (toggle)
@@ -131,13 +131,37 @@ island_wanted() { # pref on (default) and the widget is installed
   [ "$(cat "$ISLAND_PREF" 2>/dev/null || echo on)" = on ] && [ -f "$ISLAND_DIR/metadata.json" ]
 }
 
-island_screen() { # saved screen number, 0 if none
-  local n; n="$(cat "$ISLAND_SCREEN_PREF" 2>/dev/null)"; [[ "$n" =~ ^[0-9]+$ ]] && echo "$n" || echo 0
+primary_pos() { # "x y" of the primary monitor (KDE's display settings), empty if unknown
+  kscreen-doctor -j 2>/dev/null | python3 -I -c '
+import json, sys
+try:
+    o = [o for o in json.load(sys.stdin)["outputs"] if o.get("enabled")]
+    p = min(o, key=lambda o: o.get("priority") or 99)["pos"]
+    print(p["x"], p["y"])
+except Exception:
+    pass' 2>/dev/null
+}
+
+primary_js() { # JS that sets `var prim` to Plasma's number for the primary monitor (its screen 0 isn't always it)
+  local x y; read -r x y <<< "$(primary_pos)"
+  if [[ "$x" =~ ^-?[0-9]+$ && "$y" =~ ^-?[0-9]+$ ]]; then
+    printf 'var prim=0;for(var si=0;si<screenCount;si++){var sg=screenGeometry(si);if(sg.x==%s&&sg.y==%s)prim=si;}' "$x" "$y"
+  else
+    printf 'var prim=0;'
+  fi
+}
+
+island_screen() { # the screen you picked (cb-theme island screen N), or "auto" = the primary monitor
+  local n; n="$(cat "$ISLAND_SCREEN_PREF" 2>/dev/null)"; [[ "$n" =~ ^[0-9]+$ ]] && echo "$n" || echo auto
+}
+
+island_screen_js() { # JS that sets `var isc` to the island's screen
+  local n; n="$(island_screen)"
+  if [ "$n" = auto ]; then printf '%svar isc=prim;' "$(primary_js)"; else printf 'var isc=(%s<screenCount)?%s:0;' "$n" "$n"; fi
 }
 
 island_add() { # add the top island panel unless one exists already (on the saved screen, if it exists)
-  local sc; sc="$(island_screen)"
-  plasma_eval "var p=panels(),found=false;for(var i=0;i<p.length;i++)if(p[i].widgets('$ISLAND_ID').length)found=true;if(!found){var top=null;try{top=new Panel('org.cbmonitor.islandpanel');}catch(e){}if(!top)top=new Panel('org.kde.panel');if($sc<screenCount)top.screen=$sc;top.location='top';top.height=$ISLAND_H;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='none';top.addWidget('$ISLAND_ID');}"
+  plasma_eval "$(island_screen_js)var p=panels(),found=false;for(var i=0;i<p.length;i++)if(p[i].widgets('$ISLAND_ID').length)found=true;if(!found){var top=null;try{top=new Panel('org.cbmonitor.islandpanel');}catch(e){}if(!top)top=new Panel('org.kde.panel');top.screen=isc;top.location='top';top.height=$ISLAND_H;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='none';top.addWidget('$ISLAND_ID');}"
 }
 
 island_move() { # put every island panel on screen N
@@ -145,7 +169,7 @@ island_move() { # put every island panel on screen N
 }
 
 island_screens() { # list screens as Plasma numbers them
-  plasma_eval_out "var o=[];for(var i=0;i<screenCount;i++){var g=screenGeometry(i);o.push('  '+i+(i==0?' (primary)':'')+': '+g.width+'x'+g.height+' at '+g.x+','+g.y)}print(o.join('\\n'))" | sed 's/\\n/\n/g'
+  plasma_eval_out "$(primary_js)var o=[];for(var i=0;i<screenCount;i++){var g=screenGeometry(i);o.push('  '+i+(i==prim?' (primary)':'')+': '+g.width+'x'+g.height+' at '+g.x+','+g.y)}print(o.join('\\n'))" | sed 's/\\n/\n/g'
 }
 
 island_remove() {
@@ -167,7 +191,8 @@ dock_on() { # day|night
     [ -f "$HOME/.config/$f" ] && cp -p "$HOME/.config/$f" "$PANEL_BK/"
   done
   local island_val=off; island_wanted && island_val=on
-  if plasma_eval "$(sed -e "s|@ICON@|$icon|" -e "s|@ISLAND@|$island_val|" -e "s|@ISLAND_SCREEN@|$(island_screen)|" "$DATA/dock-layout.js")"; then
+  local pjs; pjs="$(primary_js)"; pjs="${pjs//&/\\&}"   # & is special in a sed replacement
+  if plasma_eval "$(sed -e "s|@ICON@|$icon|" -e "s|@ISLAND@|$island_val|" -e "s|@ISLAND_SCREEN@|$(island_screen)|" -e "s|@PRIMARY_JS@|$pjs|" "$DATA/dock-layout.js")"; then
     echo on > "$DOCK_STATE"
     # Re-apply the Plasma Style so the new rounded panel and tiles load without a re-login.
     plasma-apply-desktoptheme default >/dev/null 2>&1 || true
@@ -458,12 +483,15 @@ case "${1:-}" in
         echo off > "$ISLAND_PREF"
         island_remove && say "Island off." ;;
       screen)
-        if [[ "${3:-}" =~ ^[0-9]+$ ]]; then
+        if [ "${3:-}" = auto ]; then
+          rm -f "$ISLAND_SCREEN_PREF"
+          plasma_eval "$(primary_js)var p=panels();for(var i=0;i<p.length;i++)if(p[i].widgets('$ISLAND_ID').length)p[i].screen=prim;" && say "Island follows the primary monitor."
+        elif [[ "${3:-}" =~ ^[0-9]+$ ]]; then
           echo "$3" > "$ISLAND_SCREEN_PREF"
           island_move "$3" && say "Island on screen $3 (if that screen is connected)."
         else
           say "Screens (cb-theme island screen N):"; island_screens
-          say "Island screen: $(island_screen)"
+          say "Island screen: $(island_screen)  (auto = the primary monitor; 'cb-theme island screen auto' to go back to it)"
         fi ;;
       *)
         inst=no; [ -f "$ISLAND_DIR/metadata.json" ] && inst=yes

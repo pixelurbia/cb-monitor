@@ -6,7 +6,8 @@
 // (and `cb-theme default`) put the original panel config back from a backup.
 var ICON = "@ICON@";
 var ISLAND = "@ISLAND@";
-var ISLAND_SCREEN = parseInt("@ISLAND_SCREEN@", 10) || 0;
+var ISLAND_SCREEN = "@ISLAND_SCREEN@";   // a number, or "auto" = the primary monitor
+@PRIMARY_JS@   // sets prim: Plasma's number for the primary monitor (its screen 0 isn't always the primary)
 var launchers = "";
 var old = panels();
 for (var i = 0; i < old.length && !launchers; i++) {
@@ -21,6 +22,7 @@ for (var i = 0; i < old.length; i++) {
 }
 
 var dock = new Panel("org.kde.panel");
+dock.screen = prim;
 dock.location = "bottom";
 dock.height = 54;
 dock.floating = true;
@@ -39,6 +41,7 @@ if (launchers) {
 }
 
 var tray = new Panel("org.kde.panel");
+tray.screen = prim;
 tray.location = "bottom";
 tray.height = 38;
 tray.floating = true;
@@ -53,7 +56,8 @@ if (ISLAND === "on") {
     var top;
     try { top = new Panel("org.cbmonitor.islandpanel"); } catch (e) { top = null; }
     if (!top) top = new Panel("org.kde.panel");
-    if (ISLAND_SCREEN < screenCount) top.screen = ISLAND_SCREEN;
+    var isc = /^[0-9]+$/.test(ISLAND_SCREEN) ? parseInt(ISLAND_SCREEN, 10) : prim;
+    top.screen = isc < screenCount ? isc : prim;
     top.location = "top";
     top.height = 38;
     // Not floating: a floating panel only takes clicks where its background is, and the
