@@ -1,12 +1,17 @@
 {
     "KPackageStructure": "KWin/Script",
     "KPlugin": {
-        "Authors": [{"Name": "CB Monitor theme"}],
+        "Authors": [
+            {
+                "Name": "pixelurbia / pixelbear.studio"
+            }
+        ],
         "Description": "Ctrl+0 keeps the focused window fully opaque even when it loses focus (toggle). Works with the CB Monitor glass rule.",
         "EnabledByDefault": false,
         "Id": "cbsolid",
         "License": "MIT",
-        "Name": "CB Solid Window"
+        "Name": "CB Solid Window",
+        "Website": "https://github.com/pixelurbia/cb-monitor"
     },
     "X-Plasma-API": "javascript"
 }
