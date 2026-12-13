@@ -6,6 +6,7 @@
 // (and `cb-theme default`) put the original panel config back from a backup.
 var ICON = "@ICON@";
 var ISLAND = "@ISLAND@";
+var ISLAND_SCREEN = parseInt("@ISLAND_SCREEN@", 10) || 0;
 var launchers = "";
 var old = panels();
 for (var i = 0; i < old.length && !launchers; i++) {
@@ -52,6 +53,7 @@ if (ISLAND === "on") {
     var top;
     try { top = new Panel("org.cbmonitor.islandpanel"); } catch (e) { top = null; }
     if (!top) top = new Panel("org.kde.panel");
+    if (ISLAND_SCREEN < screenCount) top.screen = ISLAND_SCREEN;
     top.location = "top";
     top.height = 38;
     // Not floating: a floating panel only takes clicks where its background is, and the

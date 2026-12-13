@@ -67,7 +67,8 @@ cb-theme cycle            # default → day → night → default
 cb-theme status
 cb-theme dock on|off      # the CB dock layout, or your own panels back
 cb-theme wallpaper on|off # the CB wallpaper, or your own back
-cb-theme island on|off    # the CB Island at the top centre
+cb-theme island on|off    # the CB Island at the top centre (works with or without the dock)
+cb-theme island screen    # list monitors; cb-theme island screen 1 moves it to monitor 1 (0 = primary)
 cb-theme icons hide|show  # hide desktop icons while CB is active (your ~/Desktop is untouched)
 cb-theme glass on|off     # unfocused windows slightly see-through (default 100% / 88%)
 cb-theme glass on 100 95  # custom focused % / unfocused %
